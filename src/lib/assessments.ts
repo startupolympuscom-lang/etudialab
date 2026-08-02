@@ -7,6 +7,14 @@ import {
   type AttemptAnswerInsert,
   type QuestionType,
 } from "@/lib/database.types";
+import {
+  isChoiceAnswerCorrect,
+  isNumericAnswerCorrect,
+  computeScorePercent,
+  isMasteryAchieved as isMasteryAchievedPure,
+  computeObjectiveMasteryLevel,
+  resolveMasteryStatus,
+} from "@/lib/grading";
 
 // Same pattern as learning.ts/modules.ts — see AGENTS.md.
 // Sensitive fields (is_correct, explanation, method_steps, numeric_answer,
@@ -305,21 +313,11 @@ export async function submitAttempt(attemptId: string, userId: string): Promise<
 
     if (!needsManualReview) {
       const qChoices = choicesByQuestion.get(q.id) ?? [];
-      if (q.type === "single_choice" || q.type === "true_false") {
-        const correctId = qChoices.find((c) => c.is_correct)?.id;
-        isCorrect = !!answer && answer.selected_choice_ids.length === 1 && answer.selected_choice_ids[0] === correctId;
-      } else if (q.type === "multiple_choice") {
-        const correctIds = new Set(qChoices.filter((c) => c.is_correct).map((c) => c.id));
-        const selectedIds = new Set(answer?.selected_choice_ids ?? []);
-        isCorrect =
-          correctIds.size === selectedIds.size && Array.from(correctIds).every((id) => selectedIds.has(id));
+      if (q.type === "single_choice" || q.type === "true_false" || q.type === "multiple_choice") {
+        const correctIds = qChoices.filter((c) => c.is_correct).map((c) => c.id);
+        isCorrect = isChoiceAnswerCorrect(q.type, answer?.selected_choice_ids ?? [], correctIds);
       } else if (q.type === "numeric") {
-        const tolerance = q.numeric_tolerance ?? 0;
-        isCorrect =
-          answer?.numeric_response !== null &&
-          answer?.numeric_response !== undefined &&
-          q.numeric_answer !== null &&
-          Math.abs(answer.numeric_response - q.numeric_answer) <= tolerance;
+        isCorrect = isNumericAnswerCorrect(answer?.numeric_response ?? null, q.numeric_answer, q.numeric_tolerance ?? 0);
       }
       pointsAwarded = isCorrect ? q.points : 0;
       autoGradableTotal += q.points;
@@ -339,8 +337,8 @@ export async function submitAttempt(attemptId: string, userId: string): Promise<
     }
   }
 
-  const score = autoGradableTotal > 0 ? (autoGradableEarned / autoGradableTotal) * 100 : 0;
-  const masteryAchieved = score >= assessment.mastery_threshold * 100;
+  const score = computeScorePercent(autoGradableEarned, autoGradableTotal);
+  const masteryAchieved = isMasteryAchievedPure(score, assessment.mastery_threshold);
   const nowIso = new Date().toISOString();
   const timeSpentSeconds = Math.max(0, Math.round((Date.now() - new Date(attempt.started_at).getTime()) / 1000));
 
@@ -371,8 +369,8 @@ async function applyMasteryResult(
   const supabase = await createClient();
 
   for (const [objectiveId, totals] of objectiveTotals.entries()) {
-    const level = totals.total > 0 ? totals.earned / totals.total : 0;
-    const status = level >= threshold ? "mastered" : "in_progress";
+    const level = computeObjectiveMasteryLevel(totals.earned, totals.total);
+    const status = resolveMasteryStatus(level, threshold);
     const payload = { user_id: userId, objective_id: objectiveId, mastery_level: level, status, last_assessed_at: new Date().toISOString() };
     await supabase.from("skill_mastery").upsert(asWritePayload(payload), { onConflict: "user_id,objective_id" });
 

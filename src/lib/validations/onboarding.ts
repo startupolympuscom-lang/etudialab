@@ -1,13 +1,14 @@
 import { z } from "zod";
+import { uuidLike } from "@/lib/validations/common";
 
 export const locationStepSchema = z.object({
   country: z.string().trim().min(1, "Le pays est requis"),
-  academic_system_id: z.string().uuid("Sélectionne un système éducatif"),
+  academic_system_id: uuidLike("Sélectionne un système éducatif"),
 });
 
 export const levelStepSchema = z.object({
-  grade_id: z.string().uuid("Sélectionne un niveau"),
-  branch_id: z.string().uuid().optional().or(z.literal("")),
+  grade_id: uuidLike("Sélectionne un niveau"),
+  branch_id: uuidLike().optional().or(z.literal("")),
 });
 
 export const subjectsStepSchema = z.object({

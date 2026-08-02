@@ -2,6 +2,9 @@ import "server-only";
 import { redirect } from "next/navigation";
 import { createClient } from "@/utils/supabase/server";
 import type { AppRole } from "@/lib/database.types";
+import { hasAnyRole as hasAnyRolePure, STAFF_ROLES, ADMIN_ROLES } from "@/lib/roles";
+
+export { STAFF_ROLES, ADMIN_ROLES };
 
 export interface CurrentUser {
   id: string;
@@ -78,12 +81,8 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
 }
 
 export function hasAnyRole(user: CurrentUser | null, roles: AppRole[]): boolean {
-  if (!user) return false;
-  return user.roles.some((r) => roles.includes(r));
+  return hasAnyRolePure(user?.roles, roles);
 }
-
-export const STAFF_ROLES: AppRole[] = ["content_editor", "admin", "super_admin"];
-export const ADMIN_ROLES: AppRole[] = ["admin", "super_admin"];
 
 /**
  * Server-only route guard. Redirects rather than throwing so pages stay

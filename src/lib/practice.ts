@@ -1,6 +1,7 @@
 import "server-only";
 import { createClient } from "@/utils/supabase/server";
 import { asWritePayload, type PracticeAttemptInsert, type QuestionType } from "@/lib/database.types";
+import { isChoiceAnswerCorrect, isNumericAnswerCorrect } from "@/lib/grading";
 
 // Same pattern as assessments.ts — see AGENTS.md.
 
@@ -147,20 +148,11 @@ export async function submitPracticeAttempt(
     const qChoices = choicesByQuestion.get(q.id) ?? [];
     let isCorrect: boolean | null = null;
 
-    if (full?.type === "single_choice" || full?.type === "true_false") {
-      const correctId = qChoices.find((c) => c.is_correct)?.id;
-      isCorrect = !!answer && answer.selectedChoiceIds?.length === 1 && answer.selectedChoiceIds[0] === correctId;
-    } else if (full?.type === "multiple_choice") {
-      const correctIds = new Set(qChoices.filter((c) => c.is_correct).map((c) => c.id));
-      const selectedIds = new Set(answer?.selectedChoiceIds ?? []);
-      isCorrect = correctIds.size === selectedIds.size && Array.from(correctIds).every((id) => selectedIds.has(id));
+    if (full?.type === "single_choice" || full?.type === "true_false" || full?.type === "multiple_choice") {
+      const correctIds = qChoices.filter((c) => c.is_correct).map((c) => c.id);
+      isCorrect = isChoiceAnswerCorrect(full.type, answer?.selectedChoiceIds ?? [], correctIds);
     } else if (full?.type === "numeric") {
-      const tolerance = full.numeric_tolerance ?? 0;
-      isCorrect =
-        answer?.numericResponse !== null &&
-        answer?.numericResponse !== undefined &&
-        full.numeric_answer !== null &&
-        Math.abs(answer.numericResponse - full.numeric_answer) <= tolerance;
+      isCorrect = isNumericAnswerCorrect(answer?.numericResponse ?? null, full.numeric_answer, full.numeric_tolerance ?? 0);
     }
 
     if (isCorrect) earned += 1;

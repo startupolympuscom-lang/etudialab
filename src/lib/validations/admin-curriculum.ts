@@ -1,9 +1,10 @@
 import { z } from "zod";
+import { uuidLike } from "@/lib/validations/common";
 
 export const curriculumFormSchema = z.object({
-  subjectId: z.string().uuid("Sélectionne une matière"),
-  gradeId: z.string().uuid("Sélectionne un niveau"),
-  academicSystemId: z.string().uuid("Sélectionne un système éducatif"),
+  subjectId: uuidLike("Sélectionne une matière"),
+  gradeId: uuidLike("Sélectionne un niveau"),
+  academicSystemId: uuidLike("Sélectionne un système éducatif"),
   title: z.string().trim().min(1, "Le titre est requis").max(200),
   description: z.string().max(2000),
 });

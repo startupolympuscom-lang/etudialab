@@ -1,7 +1,8 @@
 import { z } from "zod";
+import { uuidLike } from "@/lib/validations/common";
 
 export const gradeFormSchema = z.object({
-  academicSystemId: z.string().uuid("Sélectionne un système éducatif"),
+  academicSystemId: uuidLike("Sélectionne un système éducatif"),
   code: z
     .string()
     .trim()
