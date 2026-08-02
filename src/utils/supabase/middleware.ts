@@ -4,7 +4,7 @@ import { type NextRequest, NextResponse } from "next/server";
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 
-const PROTECTED_PREFIXES = ["/dashboard", "/onboarding", "/learn", "/assessment", "/progress", "/settings", "/admin"];
+const PROTECTED_PREFIXES = ["/dashboard", "/onboarding", "/learn", "/assessment", "/practice", "/progress", "/settings", "/admin"];
 const AUTH_PAGES = ["/login", "/signup", "/forgot-password"];
 
 /**
