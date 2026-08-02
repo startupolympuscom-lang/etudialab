@@ -11,12 +11,15 @@ installed postgrest-js version's generic inference has two sharp edges under
 full-project (`tsc -p`) compilation. Both were root-caused empirically; follow
 these rules everywhere or `.from(...)` calls silently resolve to `never`:
 
-1. **Every `const { data } = await supabase.from(...)...` needs an explicit
-   inline type annotation** (e.g. `const { data }: { data: Freebie[] | null } = await ...`),
-   AND the wrapping function should have an explicit return type (e.g.
-   `Promise<Freebie | null>`). Without both, inference collapses to `never` —
-   the return-type annotation alone is not always enough once a file touches
-   more than one or two tables across its functions.
+1. **Every single `const { data } = await supabase.from(...)...` needs an
+   explicit inline type annotation, with no exceptions** — e.g.
+   `const { data }: { data: Freebie[] | null } = await ...`. This applies even
+   to a function that only touches one table and looks trivial: once a file
+   has enough tables in play across its functions, inference on an
+   unannotated destructure silently collapses to `never`, so don't skip it
+   "just this once." Also give the wrapping function an explicit return type
+   (e.g. `Promise<Freebie | null>`) — required in addition to, not instead of,
+   the inline annotation.
 2. **Never `Promise.all([...])` raw query builders directly.** Wrap each query
    in its own explicitly-return-typed function first, then
    `Promise.all([fnA(), fnB()])` the already-typed calls.
